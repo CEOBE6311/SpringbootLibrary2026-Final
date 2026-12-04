@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpringbootLibrary2026 · 图书馆管理系统</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" v-cloak>
+  <!-- 登录 / 注册 -->
+  <section class="auth-screen" v-if="!user">
+    <div class="auth-poster">
+      <div class="poster-icon">📚</div>
+      <h1>SpringbootLibrary2026</h1>
+      <p>Spring Boot 3 · Spring Data JPA · MySQL</p>
+      <ul>
+        <li>用户 / 图书 / 借还 / 预约 / 统计</li>
+        <li>服务端分页 · 多条件组合查询</li>
+        <li>图书封面与多图上传 · 到馆消息推送</li>
+        <li>AOP 操作日志 · 登录拦截</li>
+      </ul>
+    </div>
+    <div class="auth-box">
+      <div class="auth-card">
+        <h2>{{ authMode === 'login' ? '欢迎回来' : '注册新用户' }}</h2>
+        <p class="muted">{{ authMode === 'login' ? '登录后进入图书馆工作台' : '选择角色，填写对应信息' }}</p>
+        <div class="auth-tabs">
+          <button :class="{active: authMode==='login'}" @click="authMode='login'">登录</button>
+          <button :class="{active: authMode==='register'}" @click="authMode='register'">注册</button>
+        </div>
+
+        <form v-if="authMode==='login'" @submit.prevent="login">
+          <label>用户名</label>
+          <input v-model.trim="loginForm.name" autocomplete="username" placeholder="请输入姓名" required>
+          <label>密码</label>
+          <input v-model="loginForm.password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+          <button class="btn primary block" :disabled="busy">{{ busy ? '登录中…' : '登 录' }}</button>
+        </form>
+
+        <form v-else @submit.prevent="register">
+          <div class="grid2">
+            <div><label>姓名</label><input v-model.trim="registerForm.name" maxlength="20" required></div>
+            <div><label>密码</label><input v-model="registerForm.password" type="password" maxlength="32" required></div>
+            <div><label>手机号</label><input v-model.trim="registerForm.phone" maxlength="11" required></div>
+            <div><label>专业</label><input v-model.trim="registerForm.major" maxlength="50" required></div>
+            <div><label>角色</label>
+              <select v-model="registerForm.role">
+                <option>学生</option><option>教师</option><option>操作员</option><option>管理员</option>
+              </select>
+            </div>
+            <template v-if="registerForm.role==='管理员'">
+              <div><label>权限等级 1–3</label><input v-model.number="registerForm.permissionLevel" type="number" min="1" max="3" required></div>
+              <div><label>入职时间</label><input v-model="registerForm.entryTime" type="date" required></div>
+            </template>
+            <template v-if="registerForm.role==='操作员'">
+              <div><label>负责区域</label><input v-model.trim="registerForm.area" maxlength="50" required></div>
+              <div><label>职务</label><input v-model.trim="registerForm.duty" maxlength="50" required></div>
+            </template>
+            <template v-if="registerForm.role==='学生'">
+              <div><label>年级</label><input v-model.trim="registerForm.grade" maxlength="20" required></div>
+              <div><label>所属学院</label><input v-model.trim="registerForm.college" maxlength="50" required></div>
+            </template>
+            <template v-if="registerForm.role==='教师'">
+              <div><label>所属学院</label><input v-model.trim="registerForm.college" maxlength="50" required></div>
+              <div><label>职称</label><input v-model.trim="registerForm.title" maxlength="20" required></div>
+            </template>
+          </div>
+          <button class="btn primary block" :disabled="busy">{{ busy ? '注册中…' : '注 册' }}</button>
+        </form>
+        <div class="demo">
+          演示账号：admin / admin123（管理员）<br>
+          operator / operator123（操作员）　student1 / student123（学生）<br>
+          teacher / teacher123（教师）
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主框架 -->
+  <div class="shell" v-else>
+    <aside class="sidebar">
+      <div class="logo"><span>📚</span><div><b>Library 2026</b><small>SPRING BOOT · JPA</small></div></div>
+      <nav>
+        <button v-for="item in menuItems" :key="item.view" :class="{active: view===item.view}" @click="go(item.view)">
+          <span class="ico">{{ item.icon }}</span>{{ item.title }}
+        </button>
+      </nav>
+      <div class="side-foot">v1.0 · 前后端分离</div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <h2>{{ pageTitle }}</h2>
+          <p>{{ pageSubtitle }}</p>
+        </div>
+        <div class="top-actions">
+          <div class="bell" @click="toggleNotifications">
+            🔔<span v-if="unread" class="badge">{{ unread }}</span>
+          </div>
+          <div class="user"><span class="avatar">{{ user.name.substring(0,1) }}</span>
+            <div><b>{{ user.name }}</b><small>{{ role }}</small></div>
+          </div>
+          <button class="btn ghost" @click="logout">退出</button>
+        </div>
+      </header>
+
+      <div class="notice-panel" v-if="showNotifications">
+        <div class="notice-head">消息中心 <button class="link" @click="loadNotifications">刷新</button></div>
+        <div v-if="notifications.length===0" class="empty small">暂无消息</div>
+        <div v-for="n in notifications" :key="n.id" class="notice" :class="{unread: !n.isRead}" @click="markRead(n)">
+          <b>{{ n.title }}</b><p>{{ n.content }}</p><small>{{ formatDate(n.createTime) }}</small>
+        </div>
+      </div>
+
+      <main class="content">
+        <!-- 首页 -->
+        <section v-if="view==='home'">
+          <div class="hero"><h1>你好，{{ user.name }}</h1><p>当前角色：{{ role }}。从下面的功能卡进入对应工作台。</p></div>
+          <div class="stat-grid">
+            <div class="stat"><span>馆藏图书</span><b>{{ homeStats.books || 0 }}</b><em>种</em></div>
+            <div class="stat"><span>我的未还</span><b>{{ homeStats.myLoans || 0 }}</b><em>本</em></div>
+            <div class="stat"><span>我的预约</span><b>{{ homeStats.reservations || 0 }}</b><em>条</em></div>
+            <div class="stat"><span>未读消息</span><b>{{ unread }}</b><em>条</em></div>
+          </div>
+          <div class="cards">
+            <button v-for="c in cards" :key="c.view" class="feature" @click="go(c.view)">
+              <span class="feature-ico">{{ c.icon }}</span>
+              <div><b>{{ c.title }}</b><p>{{ c.desc }}</p></div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 图书 -->
+        <section v-if="view==='books'">
+          <div class="toolbar">
+            <input v-model.trim="bookQuery.keyword" placeholder="书名 / 作者 / 类型 / 出版社" @keyup.enter="loadBooks(1)">
+            <select v-model="bookQuery.type"><option value="">全部类型</option><option v-for="t in bookTypes" :key="t">{{ t }}</option></select>
+            <select v-model="bookQuery.status"><option value="">全部状态</option><option>正常</option><option>已废弃</option></select>
+            <button class="btn primary" @click="loadBooks(1)">查询</button>
+            <button class="btn ghost" @click="resetBooks">重置</button>
+            <button v-if="isStaff" class="btn success right" @click="openBookForm()">＋ 添加图书</button>
+          </div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>图书</th><th>类型</th><th>期限/价格</th><th>库存/副本</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="b in books" :key="b.id">
+                  <td><div class="book-cell"><img v-if="b.coverUrl" :src="asset(b.coverUrl)"><span v-else class="cover-empty">📕</span>
+                    <div><b>{{ b.title }}</b><small>{{ b.author }} · {{ b.publisher }}</small></div></div></td>
+                  <td>{{ b.type }}</td>
+                  <td>{{ b.days }} 天 / ¥{{ b.price }}</td>
+                  <td><span :class="b.stock>0?'stock-ok':'stock-no'">{{ b.stock }} 可借</span><small> / 共 {{ b.totalCopies }}</small></td>
+                  <td><span class="tag" :class="b.status==='正常'?'green':'gray'">{{ b.status }}</span></td>
+                  <td class="ops">
+                    <button class="link" @click="openBookDetail(b)">详情</button>
+                    <template v-if="isStaff">
+                      <button class="link" @click="openBookForm(b)">编辑</button>
+                      <button class="link" @click="openCopies(b)">副本</button>
+                      <button class="link danger" @click="discardBook(b)">废弃</button>
+                    </template>
+                    <button v-else-if="b.stock>0" class="link" @click="borrow(b)">借阅</button>
+                    <button v-else class="link warn" @click="reserve(b)">预约</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="pager"><span>共 {{ bookTotal }} 条</span><button :disabled="bookPage<=1" @click="loadBooks(bookPage-1)">上一页</button><b>{{ bookPage }}</b><button :disabled="bookPage*bookSize>=bookTotal" @click="loadBooks(bookPage+1)">下一页</button></div>
+          </div>
+        </section>
+
+        <!-- 用户 -->
+        <section v-if="view==='users'">
+          <div class="toolbar">
+            <input v-model.trim="userQuery.keyword" placeholder="姓名 / 手机号 / 专业" @keyup.enter="loadUsers(1)">
+            <select v-model="userQuery.role"><option value="">全部角色</option><option>管理员</option><option>操作员</option><option>学生</option><option>教师</option></select>
+            <input v-model.trim="userQuery.major" placeholder="专业" @keyup.enter="loadUsers(1)">
+            <button class="btn primary" @click="loadUsers(1)">查询</button>
+            <button class="btn ghost" @click="resetUsers">重置</button>
+          </div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>姓名</th><th>角色</th><th>手机号</th><th>专业</th><th>创建时间</th><th>操作</th></tr></thead>
+              <tbody><tr v-for="u in users" :key="u.id">
+                <td>{{ u.name }}</td><td><span class="tag blue">{{ u.role }}</span></td><td>{{ u.phone }}</td><td>{{ u.major }}</td>
+                <td>{{ formatDate(u.createTime) }}</td><td><button class="link" @click="userDetail=u">查看</button></td>
+              </tr></tbody>
+            </table>
+            <div class="pager"><span>共 {{ userTotal }} 条</span><button :disabled="userPage<=1" @click="loadUsers(userPage-1)">上一页</button><b>{{ userPage }}</b><button :disabled="userPage*userSize>=userTotal" @click="loadUsers(userPage+1)">下一页</button></div>
+          </div>
+        </section>
+
+        <!-- 借阅记录 -->
+        <section v-if="view==='loans'">
+          <div class="toolbar">
+            <input v-model.trim="loanQuery.keyword" placeholder="用户名 / 书名" @keyup.enter="loadLoans(1)">
+            <label class="check"><input type="checkbox" v-model="loanQuery.overdue"> 只看超期</label>
+            <input type="date" v-model="loanQuery.start">
+            <span>至</span>
+            <input type="date" v-model="loanQuery.end">
+            <button class="btn primary" @click="loadLoans(1)">查询</button>
+            <button class="btn ghost" @click="resetLoans">重置</button>
+          </div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>用户</th><th>书名</th><th>副本</th><th>借书日期</th><th>应还日期</th><th>还书日期</th><th>状态</th></tr></thead>
+              <tbody><tr v-for="l in loans" :key="l.id">
+                <td>{{ l.userName }}</td><td>{{ l.bookTitle }}</td><td class="mono">{{ shortId(l.copyId) }}</td>
+                <td>{{ formatDate(l.borrowDate) }}</td><td>{{ formatDate(l.dueDate) }}</td><td>{{ formatDate(l.returnDate) }}</td>
+                <td><span class="tag" :class="l.overdue?'red':l.status==='已还'?'gray':'blue'">{{ l.overdue?'超期':l.status }}</span></td>
+              </tr></tbody>
+            </table>
+            <div class="pager"><span>共 {{ loanTotal }} 条</span><button :disabled="loanPage<=1" @click="loadLoans(loanPage-1)">上一页</button><b>{{ loanPage }}</b><button :disabled="loanPage*loanSize>=loanTotal" @click="loadLoans(loanPage+1)">下一页</button></div>
+          </div>
+        </section>
+
+        <!-- 我的借阅 -->
+        <section v-if="view==='my-loans'">
+          <div class="toolbar">
+            <select v-model="myQuery.scope" @change="loadMyLoans(1)"><option value="all">全部借阅</option><option value="unreturned">只看未还</option></select>
+            <input type="date" v-model="myQuery.start"><span>至</span><input type="date" v-model="myQuery.end">
+            <button class="btn primary" @click="loadMyLoans(1)">查询</button>
+            <button class="btn ghost" @click="resetMyLoans">重置</button>
+          </div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>书名</th><th>副本</th><th>借书日期</th><th>应还日期</th><th>还书日期</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody><tr v-for="l in myLoans" :key="l.id">
+                <td>{{ l.bookTitle }}</td><td class="mono">{{ shortId(l.copyId) }}</td>
+                <td>{{ formatDate(l.borrowDate) }}</td><td>{{ formatDate(l.dueDate) }}</td><td>{{ formatDate(l.returnDate) }}</td>
+                <td><span class="tag" :class="l.overdue?'red':l.status==='已还'?'gray':'blue'">{{ l.overdue?'超期':l.status }}</span></td>
+                <td><button v-if="!l.returnDate" class="link success" @click="returnBook(l)">归还</button></td>
+              </tr></tbody>
+            </table>
+            <div class="pager"><span>共 {{ myTotal }} 条</span><button :disabled="myPage<=1" @click="loadMyLoans(myPage-1)">上一页</button><b>{{ myPage }}</b><button :disabled="myPage*mySize>=myTotal" @click="loadMyLoans(myPage+1)">下一页</button></div>
+          </div>
+        </section>
+
+        <!-- 预约 -->
+        <section v-if="view==='reservations'">
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>书名</th><th>预约时间</th><th>通知时间</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody><tr v-for="r in reservations" :key="r.id">
+                <td>{{ r.bookTitle }}</td><td>{{ formatDate(r.createTime) }}</td><td>{{ formatDate(r.notifyTime) }}</td>
+                <td><span class="tag" :class="r.status==='NOTIFIED'?'green':r.status==='WAITING'?'warn':'gray'">{{ reservationText(r.status) }}</span></td>
+                <td><button v-if="r.status==='WAITING'||r.status==='NOTIFIED'" class="link danger" @click="cancelReservation(r)">取消预约</button></td>
+              </tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 统计 -->
+        <section v-if="view==='stats'">
+          <div class="two-col">
+            <div class="panel pad"><h3>按图书类型</h3><div v-for="i in statsByType" :key="i.name" class="bar-row"><span>{{ i.name }}</span><div class="bar"><i :style="{width: barWidth(i.total,maxType)}"></i></div><b>{{ i.total }} 次</b></div></div>
+            <div class="panel pad"><h3>按用户专业</h3><div v-for="i in statsByMajor" :key="i.name" class="bar-row"><span>{{ i.name }}</span><div class="bar major"><i :style="{width: barWidth(i.total,maxMajor)}"></i></div><b>{{ i.total }} 次</b></div></div>
+          </div>
+        </section>
+
+        <!-- 日志 -->
+        <section v-if="view==='logs'">
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>时间</th><th>用户</th><th>方法</th><th>URI</th><th>操作</th><th>耗时</th><th>结果</th></tr></thead>
+              <tbody><tr v-for="l in logs" :key="l.id">
+                <td>{{ formatDate(l.createTime) }}</td><td>{{ l.userName }}</td><td>{{ l.method }}</td>
+                <td class="mono">{{ l.uri }}</td><td>{{ l.action }}</td><td>{{ l.durationMs }} ms</td>
+                <td><span class="tag" :class="l.success?'green':'red'">{{ l.success?'成功':'失败' }}</span></td>
+              </tr></tbody>
+            </table>
+            <div class="pager"><span>共 {{ logTotal }} 条</span><button :disabled="logPage<=1" @click="loadLogs(logPage-1)">上一页</button><b>{{ logPage }}</b><button :disabled="logPage*logSize>=logTotal" @click="loadLogs(logPage+1)">下一页</button></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 图书详情 -->
+  <div class="modal" v-if="bookDetail" @click.self="bookDetail=null">
+    <div class="modal-card wide">
+      <button class="close" @click="bookDetail=null">×</button>
+      <div class="detail-top">
+        <img v-if="bookDetail.coverUrl" :src="asset(bookDetail.coverUrl)" class="big-cover">
+        <div v-else class="big-cover cover-empty">📕</div>
+        <div class="detail-info">
+          <h2>{{ bookDetail.title }}</h2>
+          <p class="muted">{{ bookDetail.author }} · {{ bookDetail.publisher }} · {{ bookDetail.type }}</p>
+          <div class="detail-grid">
+            <span>价格</span><b>¥{{ bookDetail.price }}</b><span>期限</span><b>{{ bookDetail.days }} 天</b>
+            <span>库存</span><b>{{ bookDetail.stock }} 可借 / 共 {{ bookDetail.totalCopies }} 副本</b>
+            <span>状态</span><b>{{ bookDetail.status }}</b>
+          </div>
+          <p class="intro">{{ bookDetail.introduction || '暂无简介' }}</p>
+          <div class="ops">
+            <button v-if="bookDetail.stock>0" class="btn primary" @click="borrow(bookDetail)">借阅</button>
+            <button v-else class="btn warn" @click="reserve(bookDetail)">预约</button>
+          </div>
+        </div>
+      </div>
+      <h3>相关图片</h3>
+      <div class="gallery" v-if="bookDetail.images && bookDetail.images.length">
+        <div v-for="img in bookDetail.images" :key="img.id" class="gallery-item">
+          <img :src="asset(img.url)"><small>{{ img.fileName }}</small>
+        </div>
+      </div>
+      <div v-else class="empty small">暂无图片</div>
+    </div>
+  </div>
+
+  <!-- 图书新增/编辑 -->
+  <div class="modal" v-if="showBookForm" @click.self="showBookForm=false">
+    <div class="modal-card wide">
+      <button class="close" @click="showBookForm=false">×</button>
+      <h2>{{ bookForm.id ? '编辑图书' : '添加图书' }}</h2>
+      <div class="grid2">
+        <div class="full"><label>书名</label><input v-model.trim="bookForm.title" maxlength="30"></div>
+        <div><label>作者</label><input v-model.trim="bookForm.author" maxlength="30"></div>
+        <div><label>类型</label><input v-model.trim="bookForm.type" maxlength="10"></div>
+        <div><label>出版社</label><input v-model.trim="bookForm.publisher" maxlength="20"></div>
+        <div><label>还书期限（天）</label><input v-model.number="bookForm.days" type="number" min="1" max="365"></div>
+        <div><label>价格</label><input v-model.number="bookForm.price" type="number" min="0" step="0.01"></div>
+        <div v-if="!bookForm.id"><label>库存（自动建副本）</label><input v-model.number="bookForm.stock" type="number" min="0" max="999"></div>
+        <div class="full"><label>简介</label><textarea v-model="bookForm.introduction" maxlength="512"></textarea></div>
+      </div>
+      <div v-if="bookForm.id" class="upload-area">
+        <h3>图书图片（封面/相关图片）</h3>
+        <div class="gallery" v-if="bookForm.images && bookForm.images.length">
+          <div v-for="img in bookForm.images" :key="img.id" class="gallery-item">
+            <img :src="asset(img.url)"><small>{{ img.fileName }}</small>
+            <button class="link danger" @click="deleteImage(img)">删除</button>
+          </div>
+        </div>
+        <input type="file" multiple accept="image/*" @change="uploadImages">
+        <p class="muted small">支持 jpg/png/gif/webp，单张不超过 10MB；可一次选择多张。</p>
+      </div>
+      <div class="modal-actions"><button class="btn ghost" @click="showBookForm=false">取消</button><button class="btn primary" @click="saveBook">保存</button></div>
+    </div>
+  </div>
+
+  <!-- 副本 -->
+  <div class="modal" v-if="copyBook" @click.self="copyBook=null">
+    <div class="modal-card">
+      <button class="close" @click="copyBook=null">×</button>
+      <h2>副本管理 · {{ copyBook.title }}</h2>
+      <button class="btn primary small" @click="addCopy">＋ 新增副本</button>
+      <table class="mini"><thead><tr><th>副本 ID</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody><tr v-for="c in copies" :key="c.id"><td class="mono">{{ c.id }}</td>
+          <td><span class="tag" :class="c.isBorrowed?'warn':'green'">{{ c.isBorrowed?'已借出':'在馆' }}</span></td>
+          <td><button class="link danger" :disabled="c.isBorrowed" @click="deleteCopy(c)">删除</button></td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- 用户详情 -->
+  <div class="modal" v-if="userDetail" @click.self="userDetail=null">
+    <div class="modal-card">
+      <button class="close" @click="userDetail=null">×</button>
+      <h2>用户详情</h2>
+      <div class="detail-grid">
+        <span>姓名</span><b>{{ userDetail.name }}</b><span>角色</span><b>{{ userDetail.role }}</b>
+        <span>手机号</span><b>{{ userDetail.phone }}</b><span>专业</span><b>{{ userDetail.major }}</b>
+        <span>创建时间</span><b>{{ formatDate(userDetail.createTime) }}</b><span>最后登录</span><b>{{ formatDate(userDetail.loginTime) }}</b>
+        <template v-if="userDetail.role==='管理员'"><span>权限等级</span><b>{{ userDetail.permissionLevel }}</b><span>入职时间</span><b>{{ userDetail.entryTime }}</b></template>
+        <template v-if="userDetail.role==='操作员'"><span>负责区域</span><b>{{ userDetail.area }}</b><span>职务</span><b>{{ userDetail.duty }}</b></template>
+        <template v-if="userDetail.role==='学生'"><span>年级</span><b>{{ userDetail.grade }}</b><span>学院</span><b>{{ userDetail.college }}</b></template>
+        <template v-if="userDetail.role==='教师'"><span>学院</span><b>{{ userDetail.college }}</b><span>职称</span><b>{{ userDetail.title }}</b></template>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" v-if="toast">{{ toast }}</div>
+</div>
+<script src="vendor/vue.global.prod.js"></script>
+<script src="vendor/axios.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
