@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SpringbootLibrary2026 数据库 E-R 图</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#f5f8fd;color:#172033}
+  body{font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
+  .page{position:relative;width:1680px;height:1380px;overflow:hidden;background:
+    radial-gradient(900px 420px at 95% 0%,rgba(37,99,235,.075),transparent 65%),
+    radial-gradient(700px 380px at 0% 100%,rgba(13,148,136,.07),transparent 65%),
+    #f5f8fd}
+  .page::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(15,23,42,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(15,23,42,.022) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
+  .hero{position:absolute;left:64px;top:34px;right:64px;display:flex;justify-content:space-between;align-items:flex-start}
+  h1{font-size:30px;letter-spacing:.3px;margin:0 0 8px;font-weight:800;color:#0f172a}
+  .sub{font-size:14px;color:#64748b;margin:0}
+  .sub b{color:#2563eb;font-weight:700}
+  .legend{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:560px;justify-content:flex-end;font-size:12px;color:#475569}
+  .legend span{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.86);border:1px solid #dbe5f3;border-radius:999px;padding:6px 10px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+  .legend i{display:inline-block;width:22px;height:2px;background:#5b6b82;border-radius:2px}
+  .legend i.dash{background:repeating-linear-gradient(90deg,#5b6b82 0 5px,transparent 5px 9px)}
+  .legend b{font-size:10px;border-radius:4px;padding:1px 4px;color:#fff;background:#2563eb}
+  .legend b.fk{background:#0f766e}.legend b.ref{background:#64748b}
+  .wires{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
+  .rel{fill:none;stroke:#607089;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+  .rel.dashed{stroke:#64748b;stroke-dasharray:7 7;opacity:.75}
+  .tbl{position:absolute;z-index:2;background:#fff;border-radius:12px;box-shadow:0 12px 28px rgba(30,64,175,.10),0 2px 6px rgba(15,23,42,.06);overflow:hidden;border:1px solid rgba(148,163,184,.28)}
+  .tbl header{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#fff}
+  .tbl .name{font-size:15px;font-weight:800;letter-spacing:.6px}
+  .tbl .cn{font-size:12px;opacity:.9;font-weight:600}
+  .rows{padding:7px 0 7px}
+  .row{height:24px;display:flex;align-items:center;padding:0 12px;font-size:13px;line-height:1}
+  .row:nth-child(even){background:rgba(241,245,249,.55)}
+  .key{width:34px;height:16px;line-height:16px;border-radius:4px;font-size:9.5px;font-weight:800;text-align:center;color:#fff;margin-right:7px;flex:none}
+  .key:empty{visibility:hidden}
+  .key.pk{background:#2563eb}.key.fk{background:#0f766e}.key.ref{background:#64748b}
+  .f{font-family:"Cascadia Mono",Consolas,"Courier New",monospace;font-size:13px;color:#1e293b;min-width:120px}
+  .ty{font-family:"Cascadia Mono",Consolas,"Courier New",monospace;font-size:11.5px;color:#8492a8;margin-left:auto;text-align:right}
+  .tbl.blue header{background:linear-gradient(135deg,#2563eb,#1d4ed8)}
+  .tbl.teal header{background:linear-gradient(135deg,#0f766e,#0d9488)}
+  .tbl.rose header{background:linear-gradient(135deg,#be123c,#e11d48)}
+  .tbl.orange header{background:linear-gradient(135deg,#c2410c,#ea580c)}
+  .tbl.purple header{background:linear-gradient(135deg,#6d28d9,#7c3aed)}
+  .tbl.indigo header{background:linear-gradient(135deg,#3730a3,#4f46e5)}
+  .tbl.cyan header{background:linear-gradient(135deg,#0369a1,#0891b2)}
+  .tbl.slate header{background:linear-gradient(135deg,#475569,#64748b)}
+  .tbl.fuchsia header{background:linear-gradient(135deg,#a21caf,#c026d3)}
+  .rel-label{position:absolute;z-index:3;background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:2px 6px;font-size:10.5px;line-height:1.1;font-weight:800;color:#475569;box-shadow:0 2px 6px rgba(15,23,42,.08);white-space:nowrap}
+  .rel-label.dashed-label{color:#64748b;border-style:dashed}
+  .foot{position:absolute;left:64px;right:64px;bottom:26px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#8794a8;border-top:1px solid rgba(148,163,184,.28);padding-top:12px}
+  .foot b{color:#64748b}
+  .group-tag{position:absolute;z-index:3;font-size:11px;color:#7c8aa0;letter-spacing:.8px;font-weight:700}
+  .note-card{position:absolute;z-index:3;left:610px;top:850px;width:420px;padding:18px 20px 16px;background:rgba(255,255,255,.82);border:1px solid #d9e4f2;border-radius:14px;box-shadow:0 8px 20px rgba(30,64,175,.05);backdrop-filter:blur(2px)}
+  .note-card h3{margin:0 0 11px;font-size:13px;letter-spacing:.4px;color:#334155}
+  .note-card .note-row{display:block;margin:0 0 8px;font-size:11.5px;line-height:1.55;color:#64748b;white-space:nowrap}
+  .note-card .note-row:last-child{margin-bottom:0}
+  .note-card b{font-family:"Cascadia Mono",Consolas,monospace;font-size:11px;color:#334155;font-weight:700}
+  .note-card i{font-style:normal;color:#0f766e;font-weight:700;margin:0 4px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hero">
+    <div>
+      <h1>SpringbootLibrary2026 数据库 E-R 图</h1>
+      <p class="sub">Spring Data JPA · MySQL 8 &nbsp;|&nbsp; 核心业务表 <b>9</b> 张 · 关键字段与关系</p>
+    </div>
+    <div class="legend">
+      <span><b>PK</b> 主键</span>
+      <span><b class="fk">FK</b> 逻辑外键</span>
+      <span><b class="ref">REF</b> 逻辑引用</span>
+      <span><i></i><b>1:N</b> 一对多</span>
+      <span><i class="dash"></i> 逻辑关联</span>
+    </div>
+  </div>
+  <svg class="wires" width="1680" height="1380" viewBox="0 0 1680 1380" aria-hidden="true">
+  <path class="rel " d="M 285 378 L 285 510"/><path class="rel " d="M 765 474 L 765 510"/><path class="rel " d="M 930 300 L 1080 300"/><path class="rel " d="M 600 600 L 450 600"/><path class="rel " d="M 600 440 L 490 440 Q 480 440 480 450 L 480 870 Q 480 880 470 880 L 450 880"/><path class="rel " d="M 120 350 L 80 350 Q 70 350 70 360 L 70 870 Q 70 880 80 880 L 120 880"/><path class="rel " d="M 120 365 L 52 365 Q 42 365 42 375 L 42 1140 Q 42 1150 52 1150 L 120 1150"/><path class="rel " d="M 285 970 L 285 1080"/><path class="rel " d="M 235 150 L 235 110 Q 235 100 245 100 L 1470 100 Q 1480 100 1480 110 L 1480 615 Q 1480 625 1470 625 L 1410 625"/><path class="rel dashed" d="M 320 150 L 320 130 Q 320 120 330 120 L 1505 120 Q 1515 120 1515 130 L 1515 890 Q 1515 900 1505 900 L 1410 900"/>
+</svg>
+  <section class="tbl blue" style="left:120px;top:150px;width:330px">
+    <header><span class="name">USER</span><span class="cn">用户</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">name</span><span class="ty">varchar(50)</span></div><div class="row"><span class="key "></span><span class="f">password</span><span class="ty">varchar(100)</span></div><div class="row"><span class="key "></span><span class="f">phone</span><span class="ty">varchar(20)</span></div><div class="row"><span class="key "></span><span class="f">role</span><span class="ty">varchar(20)</span></div><div class="row"><span class="key "></span><span class="f">major</span><span class="ty">varchar(60)</span></div><div class="row"><span class="key "></span><span class="f">loginTime</span><span class="ty">datetime</span></div></div>
+  </section>
+<section class="tbl teal" style="left:600px;top:150px;width:330px">
+    <header><span class="name">BOOK</span><span class="cn">图书</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">title</span><span class="ty">varchar(200)</span></div><div class="row"><span class="key "></span><span class="f">author</span><span class="ty">varchar(100)</span></div><div class="row"><span class="key "></span><span class="f">type</span><span class="ty">varchar(50)</span></div><div class="row"><span class="key "></span><span class="f">publisher</span><span class="ty">varchar(150)</span></div><div class="row"><span class="key "></span><span class="f">days</span><span class="ty">int</span></div><div class="row"><span class="key "></span><span class="f">price</span><span class="ty">decimal(10,2)</span></div><div class="row"><span class="key "></span><span class="f">stock</span><span class="ty">int</span></div><div class="row"><span class="key "></span><span class="f">status</span><span class="ty">varchar(20)</span></div><div class="row"><span class="key "></span><span class="f">location</span><span class="ty">varchar(60)</span></div><div class="row"><span class="key "></span><span class="f">tags</span><span class="ty">varchar(500)</span></div></div>
+  </section>
+<section class="tbl rose" style="left:1080px;top:150px;width:330px">
+    <header><span class="name">BOOK_IMAGE</span><span class="cn">图书图片</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">bookId</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">fileName</span><span class="ty">varchar(255)</span></div><div class="row"><span class="key "></span><span class="f">url</span><span class="ty">varchar(500)</span></div><div class="row"><span class="key "></span><span class="f">sortOrder</span><span class="ty">int</span></div></div>
+  </section>
+<section class="tbl orange" style="left:120px;top:510px;width:330px">
+    <header><span class="name">LOAN</span><span class="cn">借阅</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">bookCopyId</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">userId</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">borrowDate</span><span class="ty">datetime</span></div><div class="row"><span class="key "></span><span class="f">dueDate</span><span class="ty">datetime</span></div><div class="row"><span class="key "></span><span class="f">returnDate</span><span class="ty">datetime</span></div><div class="row"><span class="key "></span><span class="f">status</span><span class="ty">varchar(20)</span></div></div>
+  </section>
+<section class="tbl purple" style="left:600px;top:510px;width:330px">
+    <header><span class="name">BOOKCOPY</span><span class="cn">馆藏副本</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">bookId</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">isBorrowed</span><span class="ty">bit(1)</span></div></div>
+  </section>
+<section class="tbl indigo" style="left:1080px;top:510px;width:330px">
+    <header><span class="name">AI_CHAT_MESSAGE</span><span class="cn">AI 对话</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">userId</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">sessionId</span><span class="ty">varchar(80)</span></div><div class="row"><span class="key "></span><span class="f">role</span><span class="ty">varchar(16)</span></div><div class="row"><span class="key "></span><span class="f">content</span><span class="ty">text</span></div><div class="row"><span class="key "></span><span class="f">sources</span><span class="ty">text</span></div></div>
+  </section>
+<section class="tbl cyan" style="left:120px;top:790px;width:330px">
+    <header><span class="name">RESERVATION</span><span class="cn">预约</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">bookId</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">userId</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">status</span><span class="ty">varchar(20)</span></div><div class="row"><span class="key "></span><span class="f">notifyTime</span><span class="ty">datetime</span></div></div>
+  </section>
+<section class="tbl slate" style="left:1080px;top:790px;width:330px">
+    <header><span class="name">OPERATION_LOG</span><span class="cn">操作日志</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key ref">REF</span><span class="f">userId</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">userName</span><span class="ty">varchar(50)</span></div><div class="row"><span class="key "></span><span class="f">action</span><span class="ty">varchar(100)</span></div><div class="row"><span class="key "></span><span class="f">method</span><span class="ty">varchar(10)</span></div><div class="row"><span class="key "></span><span class="f">uri</span><span class="ty">varchar(255)</span></div><div class="row"><span class="key "></span><span class="f">params</span><span class="ty">varchar(1000)</span></div><div class="row"><span class="key "></span><span class="f">ip</span><span class="ty">varchar(50)</span></div><div class="row"><span class="key "></span><span class="f">success</span><span class="ty">bit(1)</span></div><div class="row"><span class="key "></span><span class="f">errorMessage</span><span class="ty">varchar(500)</span></div><div class="row"><span class="key "></span><span class="f">durationMs</span><span class="ty">bigint</span></div></div>
+  </section>
+<section class="tbl fuchsia" style="left:120px;top:1080px;width:330px">
+    <header><span class="name">NOTIFICATION</span><span class="cn">站内消息</span></header>
+    <div class="rows"><div class="row"><span class="key pk">PK</span><span class="f">id</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">userId</span><span class="ty">char(36)</span></div><div class="row"><span class="key fk">FK</span><span class="f">reservationId</span><span class="ty">char(36)</span></div><div class="row"><span class="key "></span><span class="f">title</span><span class="ty">varchar(100)</span></div><div class="row"><span class="key "></span><span class="f">content</span><span class="ty">varchar(500)</span></div><div class="row"><span class="key "></span><span class="f">type</span><span class="ty">varchar(30)</span></div><div class="row"><span class="key "></span><span class="f">isRead</span><span class="ty">bit(1)</span></div></div>
+  </section>
+  <span class="rel-label " style="left:300px;top:426px">1:N</span><span class="rel-label " style="left:782px;top:476px">1:N</span><span class="rel-label " style="left:990px;top:282px">1:N</span><span class="rel-label " style="left:518px;top:578px">1:N</span><span class="rel-label " style="left:456px;top:812px">1:N</span><span class="rel-label " style="left:77px;top:700px">1:N</span><span class="rel-label " style="left:48px;top:1030px">1:N</span><span class="rel-label " style="left:300px;top:1018px">1:N</span><span class="rel-label " style="left:940px;top:82px">1:N</span><span class="rel-label dashed-label" style="left:940px;top:124px">1:N</span>
+  <aside class="note-card">
+    <h3>关系速览</h3>
+    <div class="note-row"><b>BOOK</b><i>1:N</i><b>BOOKCOPY</b>　每册图书可有多本馆藏副本</div>
+    <div class="note-row"><b>BOOKCOPY</b><i>1:N</i><b>LOAN</b>　同一副本保留多条历史借阅</div>
+    <div class="note-row"><b>BOOK</b><i>1:N</i><b>BOOK_IMAGE</b>　封面与详情图片统一存附件表</div>
+    <div class="note-row"><b>RESERVATION</b><i>1:N</i><b>NOTIFICATION</b>　到馆通知写入站内消息</div>
+    <div class="note-row"><b>USER</b><i>1:N</i><b>AI_CHAT_MESSAGE</b>　对话按 sessionId 聚合</div>
+  </aside>
+  <div class="group-tag" style="left:120px;top:126px">核心借阅域</div>
+  <div class="group-tag" style="left:1080px;top:126px">AI 与审计</div>
+  <div class="foot"><span>字段为业务关键字段；<b>id</b> 均为 UUID（char(36)），<b>FK</b> 为逻辑外键字段。</span><span>SpringbootLibrary2026 · Database Design</span></div>
+</div>
+</body>
+</html>

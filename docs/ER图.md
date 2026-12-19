@@ -7,10 +7,12 @@ erDiagram
     USER ||--o{ LOAN : "userId"
     USER ||--o{ RESERVATION : "userId"
     USER ||--o{ NOTIFICATION : "userId"
-    BOOK ||--o{ BOOK_COPY : "bookId"
+    USER ||--o{ AI_CHAT_MESSAGE : "userId"
+    USER ||..o{ OPERATION_LOG : "userId (logical)"
+    BOOK ||--o{ BOOKCOPY : "bookId"
     BOOK ||--o{ BOOK_IMAGE : "bookId"
     BOOK ||--o{ RESERVATION : "bookId"
-    BOOK_COPY ||--o{ LOAN : "bookCopyId"
+    BOOKCOPY ||--o{ LOAN : "bookCopyId"
     RESERVATION ||--o{ NOTIFICATION : "reservationId"
 
     USER {
@@ -29,12 +31,13 @@ erDiagram
         varchar type
         varchar publisher
         int days
-        double price
+        decimal price
         int stock
         varchar status
-        varchar introduction
+        varchar location
+        varchar tags
     }
-    BOOK_COPY {
+    BOOKCOPY {
         char(36) id PK
         char(36) bookId FK
         bit isBorrowed
@@ -69,7 +72,15 @@ erDiagram
         varchar content
         varchar type
         bit isRead
-        char(36) reservationId
+        char(36) reservationId FK
+    }
+    AI_CHAT_MESSAGE {
+        char(36) id PK
+        char(36) userId FK
+        varchar sessionId
+        varchar role
+        text content
+        text sources
     }
     OPERATION_LOG {
         char(36) id PK
@@ -81,6 +92,7 @@ erDiagram
         varchar params
         varchar ip
         bit success
+        varchar errorMessage
         bigint durationMs
     }
 ```
@@ -92,9 +104,14 @@ erDiagram
 | 用户 → 借阅 | 1:N | `loan.userId` |
 | 用户 → 预约 | 1:N | `reservation.userId` |
 | 用户 → 消息 | 1:N | `notification.userId` |
+| 用户 → AI 对话 | 1:N | `ai_chat_message.userId` |
 | 图书 → 副本 | 1:N | `bookcopy.bookId` |
 | 图书 → 图片 | 1:N | `book_image.bookId` |
 | 图书 → 预约 | 1:N | `reservation.bookId` |
 | 副本 → 借阅 | 1:N | `loan.bookCopyId` |
 | 预约 → 消息 | 1:N | `notification.reservationId` |
-| 用户 → 操作日志 | 1:N | `operation_log.userId`（逻辑关联） |
+| 用户 → 操作日志 | 1:N | `operation_log.userId`（逻辑引用） |
+
+> 图中 `FK` / `REF` 表示业务层面的逻辑外键字段；JPA 实体使用 `String` 保存关联 id，未额外建立数据库物理外键约束。`bookcopy` 为实际表名（历史命名）。
+>
+> 另：`createTime`、`updateTime` 由 `BaseEntity` 统一维护，E-R 图仅展示业务关键字段。
