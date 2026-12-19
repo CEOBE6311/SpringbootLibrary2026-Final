@@ -40,4 +40,16 @@ public class Book extends BaseEntity {
 
     @Column(name = "introduction", length = 512)
     private String introduction;
+
+    /** 馆藏位置：楼层-区域-书架，例如 2F-A区-03架 */
+    @Column(name = "location", length = 100)
+    private String location;
+
+    /** AI 生成的标签，逗号分隔 */
+    @Column(name = "tags", length = 500)
+    private String tags;
+
+    /** 预留向量字段，当前版本以全量图书记录交给大模型排序 */
+    @Column(name = "embedding", columnDefinition = "TEXT")
+    private String embedding;
 }

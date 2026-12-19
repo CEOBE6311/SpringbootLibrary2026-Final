@@ -39,6 +39,14 @@ app:
   upload-dir: ./uploads
   frontend-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081,http://127.0.0.1:8081,http://10.31.104.191:5173,http://10.31.104.191:8081
 
+ai:
+  enabled: ${AI_ENABLED:true}
+  base-url: ${AI_BASE_URL:https://api.deepseek.com}
+  api-key: ${AI_API_KEY:}
+  model: ${AI_MODEL:dsfv4.1}
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:30}
+  max-catalog-books: 200
+
 logging:
   level:
     com.library: info

@@ -11,6 +11,8 @@ public record BookRequest(
         @NotNull(message = "还书期限不能为空") Integer days,
         @NotNull(message = "价格不能为空") Double price,
         Integer stock,
-        String introduction
+        String introduction,
+        String location,
+        String tags
 ) {
 }

@@ -56,7 +56,10 @@ public class BookService {
                         cb.like(root.get("title"), like),
                         cb.like(root.get("author"), like),
                         cb.like(root.get("type"), like),
-                        cb.like(root.get("publisher"), like)
+                        cb.like(root.get("publisher"), like),
+                        cb.like(root.get("tags"), like),
+                        cb.like(root.get("location"), like),
+                        cb.like(root.get("introduction"), like)
                 ));
             }
             if (type != null && !type.isBlank()) {
@@ -188,6 +191,16 @@ public class BookService {
         storageService.deleteQuietly(image.getUrl());
     }
 
+    /** 给 AI 服务使用：按 id 返回不含图片详情的真实图书数据。 */
+    public BookDto simpleDto(String id) {
+        return toDto(find(id), false);
+    }
+
+    /** 当前所有正常图书的紧凑数据，供 AI 检索/问答使用。 */
+    public List<BookDto> activeBookDtos() {
+        return bookRepository.findByStatusOrderByTitleAsc("正常").stream().map(this::toDto).toList();
+    }
+
     private Book find(String id) {
         return bookRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(404, 3001, "图书不存在"));
@@ -210,6 +223,14 @@ public class BookService {
         if (book.getIntroduction().length() > 512) {
             throw new BusinessException("简介不能超过 512 个字符");
         }
+        book.setLocation(request.location() == null ? "" : request.location().trim());
+        if (book.getLocation().length() > 100) {
+            throw new BusinessException("图书位置不能超过 100 个字符");
+        }
+        book.setTags(request.tags() == null ? "" : request.tags().trim());
+        if (book.getTags().length() > 500) {
+            throw new BusinessException("标签不能超过 500 个字符");
+        }
     }
 
     private BookDto toDto(Book book) {
@@ -221,7 +242,7 @@ public class BookService {
         List<BookImageDto> imageDtos = withImages ? images.stream().map(BookImageDto::from).toList() : null;
         return new BookDto(book.getId(), book.getTitle(), book.getAuthor(), book.getType(),
                 book.getPublisher(), book.getDays(), book.getPrice(), book.getStock(), book.getStatus(),
-                book.getIntroduction(), book.getCreateTime(),
+                book.getIntroduction(), book.getLocation(), book.getTags(), book.getCreateTime(),
                 bookCopyRepository.countByBookId(book.getId()),
                 bookCopyRepository.countByBookIdAndBorrowedTrue(book.getId()),
                 images.isEmpty() ? null : images.get(0).getUrl(), imageDtos);

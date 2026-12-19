@@ -14,6 +14,8 @@ public record BookDto(
         Integer stock,
         String status,
         String introduction,
+        String location,
+        String tags,
         LocalDateTime createTime,
         long totalCopies,
         long borrowedCopies,
