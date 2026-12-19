@@ -61,6 +61,18 @@
         homeStats: { books: 0, myLoans: 0, reservations: 0 },
 
         bookQuery: { keyword: '', type: '', status: '' },
+        aiQuery: '',
+        aiMode: false,
+        aiExplanation: '',
+        aiLoading: false,
+        classifying: false,
+        aiAvailable: false,
+        showChat: false,
+        chatLoaded: false,
+        chatSessionId: '',
+        chatMessages: [],
+        chatInput: '',
+        chatLoading: false,
         books: [],
         bookTotal: 0,
         bookPage: 1,
@@ -242,12 +254,80 @@
         this.notifications = [];
         this.unread = 0;
         this.showNotifications = false;
+        this.showChat = false;
+        this.chatMessages = [];
+        this.chatLoaded = false;
+        this.aiMode = false;
+        this.aiExplanation = '';
+        this.aiQuery = '';
       },
       async afterLogin() {
         this.view = 'home';
+        this.ensureChatSession();
         await this.loadHome();
         await this.loadNotifications();
         this.connectSSE();
+        this.loadAiHealth();
+        this.loadChatHistory();
+      },
+      ensureChatSession() {
+        if (!this.chatSessionId) {
+          let value = '';
+          try { value = localStorage.getItem('libraryAiSession') || ''; } catch (e) { /* ignore */ }
+          if (!value) {
+            value = (window.crypto && window.crypto.randomUUID)
+              ? window.crypto.randomUUID() : 'chat-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+            try { localStorage.setItem('libraryAiSession', value); } catch (e) { /* ignore */ }
+          }
+          this.chatSessionId = value;
+        }
+      },
+      async loadAiHealth() {
+        try {
+          const data = await http.get('/ai/health');
+          this.aiAvailable = !!data.available;
+        } catch (e) {
+          this.aiAvailable = false;
+        }
+      },
+      async loadChatHistory() {
+        this.ensureChatSession();
+        try {
+          const data = await http.get('/ai/assistant/history', { params: { sessionId: this.chatSessionId } });
+          this.chatMessages = (data || []).map(item => ({
+            role: item.role, content: item.content, sources: item.sources || []
+          }));
+          this.chatLoaded = true;
+          this.scrollChat();
+        } catch (e) {
+          this.chatMessages = [];
+        }
+      },
+      async sendChat() {
+        const text = (this.chatInput || '').trim();
+        if (!text || this.chatLoading) return;
+        this.ensureChatSession();
+        this.chatMessages.push({ role: 'user', content: text, sources: [] });
+        this.chatInput = '';
+        this.chatLoading = true;
+        this.scrollChat();
+        try {
+          const data = await http.post('/ai/assistant/chat', {
+            sessionId: this.chatSessionId, message: text
+          });
+          this.chatMessages.push({ role: 'assistant', content: data.answer, sources: data.sources || [] });
+        } catch (e) {
+          // 拦截器已提示；这里保留用户消息，避免看起来像没有发送。
+        } finally {
+          this.chatLoading = false;
+          this.scrollChat();
+        }
+      },
+      scrollChat() {
+        this.$nextTick(() => {
+          const box = this.$refs.chatMessages;
+          if (box) box.scrollTop = box.scrollHeight;
+        });
       },
       go(view) {
         if (!this.menuItems.some(i => i.view === view)) {
@@ -276,6 +356,8 @@
 
       async loadBooks(page) {
         this.bookPage = page || this.bookPage;
+        this.aiMode = false;
+        this.aiExplanation = '';
         const data = await http.get('/books', {
           params: {
             keyword: this.bookQuery.keyword || undefined,
@@ -292,7 +374,42 @@
       },
       resetBooks() {
         this.bookQuery = { keyword: '', type: '', status: '' };
+        this.aiQuery = '';
+        this.aiMode = false;
+        this.aiExplanation = '';
         this.loadBooks(1);
+      },
+      async aiSearch() {
+        const query = (this.aiQuery || '').trim();
+        if (!query) return this.showToast('请输入自然语言检索内容');
+        this.aiLoading = true;
+        try {
+          const data = await http.post('/ai/search', { query });
+          this.books = data.records || [];
+          this.bookTotal = data.total || 0;
+          this.aiMode = true;
+          this.aiExplanation = data.explanation || '';
+          this.bookPage = 1;
+          this.showToast(data.aiUsed ? 'AI 语义检索完成' : 'AI 暂不可用，已按关键词检索');
+        } finally {
+          this.aiLoading = false;
+        }
+      },
+      async classifyBook() {
+        const f = this.bookForm;
+        if (!f.title) return this.showToast('请先填写书名');
+        this.classifying = true;
+        try {
+          const data = await http.post('/ai/books/classify', {
+            title: f.title, author: f.author || '', publisher: f.publisher || '',
+            introduction: f.introduction || ''
+          });
+          if (data.type) f.type = data.type;
+          if (data.tags) f.tags = data.tags;
+          this.showToast(data.aiUsed ? 'AI 已生成分类与标签' : (data.reason || 'AI 暂不可用'));
+        } finally {
+          this.classifying = false;
+        }
       },
       async openBookDetail(book) {
         this.bookDetail = await http.get('/books/' + book.id);
@@ -301,14 +418,15 @@
         if (!book) {
           this.bookForm = {
             id: '', title: '', author: '', type: '', publisher: '',
-            days: 7, price: 0, stock: 0, introduction: '', images: []
+            days: 7, price: 0, stock: 0, introduction: '', location: '', tags: '', images: []
           };
         } else {
           const data = await http.get('/books/' + book.id);
           this.bookForm = {
             id: data.id, title: data.title, author: data.author, type: data.type,
             publisher: data.publisher, days: data.days, price: data.price,
-            stock: data.stock, introduction: data.introduction || '', images: data.images || []
+            stock: data.stock, introduction: data.introduction || '',
+            location: data.location || '', tags: data.tags || '', images: data.images || []
           };
         }
         this.showBookForm = true;
@@ -318,7 +436,8 @@
         if (!f.title || !f.author || !f.type || !f.publisher) return this.showToast('请填写完整图书信息');
         const payload = {
           title: f.title, author: f.author, type: f.type, publisher: f.publisher,
-          days: f.days, price: f.price, stock: f.stock, introduction: f.introduction
+          days: f.days, price: f.price, stock: f.stock, introduction: f.introduction,
+          location: f.location || '', tags: f.tags || ''
         };
         if (f.id) {
           await http.put('/books/' + f.id, payload);

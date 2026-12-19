@@ -134,8 +134,22 @@
 
         <!-- 图书 -->
         <section v-if="view==='books'">
+          <div class="ai-search-panel">
+            <div class="ai-search-title">
+              <b>✨ 自然语言智能检索</b>
+              <small>例如：适合初学者的 Python 书籍、关于 Java 基础的书</small>
+            </div>
+            <div class="ai-search-row">
+              <input v-model.trim="aiQuery" placeholder="描述你想找的书，AI 会理解语义并返回匹配图书" maxlength="200" @keyup.enter="aiSearch">
+              <button class="btn primary" :disabled="aiLoading" @click="aiSearch">{{ aiLoading ? '检索中…' : 'AI 智能搜索' }}</button>
+              <button v-if="aiMode" class="btn ghost" @click="resetBooks">退出 AI 结果</button>
+            </div>
+          </div>
+          <div v-if="aiMode" class="ai-result-note">
+            <b>AI 检索说明：</b>{{ aiExplanation || '已返回语义匹配结果' }} <span>共 {{ bookTotal }} 条</span>
+          </div>
           <div class="toolbar">
-            <input v-model.trim="bookQuery.keyword" placeholder="书名 / 作者 / 类型 / 出版社" @keyup.enter="loadBooks(1)">
+            <input v-model.trim="bookQuery.keyword" placeholder="书名 / 作者 / 类型 / 出版社 / 标签 / 位置" @keyup.enter="loadBooks(1)">
             <select v-model="bookQuery.type"><option value="">全部类型</option><option v-for="t in bookTypes" :key="t">{{ t }}</option></select>
             <select v-model="bookQuery.status"><option value="">全部状态</option><option>正常</option><option>已废弃</option></select>
             <button class="btn primary" @click="loadBooks(1)">查询</button>
@@ -148,7 +162,7 @@
               <tbody>
                 <tr v-for="b in books" :key="b.id">
                   <td><div class="book-cell"><img v-if="b.coverUrl" :src="asset(b.coverUrl)"><span v-else class="cover-empty">📕</span>
-                    <div><b>{{ b.title }}</b><small>{{ b.author }} · {{ b.publisher }}</small></div></div></td>
+                    <div><b>{{ b.title }}</b><small>{{ b.author }} · {{ b.publisher }}</small><small v-if="b.location">📍 {{ b.location }}</small><small v-if="b.tags">🏷 {{ b.tags }}</small></div></div></td>
                   <td>{{ b.type }}</td>
                   <td>{{ b.days }} 天 / ¥{{ b.price }}</td>
                   <td><span :class="b.stock>0?'stock-ok':'stock-no'">{{ b.stock }} 可借</span><small> / 共 {{ b.totalCopies }}</small></td>
@@ -166,7 +180,7 @@
                 </tr>
               </tbody>
             </table>
-            <div class="pager"><span>共 {{ bookTotal }} 条</span><button :disabled="bookPage<=1" @click="loadBooks(bookPage-1)">上一页</button><b>{{ bookPage }}</b><button :disabled="bookPage*bookSize>=bookTotal" @click="loadBooks(bookPage+1)">下一页</button></div>
+            <div v-if="!aiMode" class="pager"><span>共 {{ bookTotal }} 条</span><button :disabled="bookPage<=1" @click="loadBooks(bookPage-1)">上一页</button><b>{{ bookPage }}</b><button :disabled="bookPage*bookSize>=bookTotal" @click="loadBooks(bookPage+1)">下一页</button></div>
           </div>
         </section>
 
@@ -291,6 +305,8 @@
             <span>价格</span><b>¥{{ bookDetail.price }}</b><span>期限</span><b>{{ bookDetail.days }} 天</b>
             <span>库存</span><b>{{ bookDetail.stock }} 可借 / 共 {{ bookDetail.totalCopies }} 副本</b>
             <span>状态</span><b>{{ bookDetail.status }}</b>
+            <span>馆藏位置</span><b>{{ bookDetail.location || '暂无位置信息' }}</b>
+            <span>标签</span><b>{{ bookDetail.tags || '暂无标签' }}</b>
           </div>
           <p class="intro">{{ bookDetail.introduction || '暂无简介' }}</p>
           <div class="ops">
@@ -319,6 +335,12 @@
         <div><label>作者</label><input v-model.trim="bookForm.author" maxlength="30"></div>
         <div><label>类型</label><input v-model.trim="bookForm.type" maxlength="10"></div>
         <div><label>出版社</label><input v-model.trim="bookForm.publisher" maxlength="20"></div>
+        <div class="full ai-form-row">
+          <div class="ai-form-hint">让 AI 根据书名、作者、出版信息和简介生成分类与标签，可再手动修改。</div>
+          <button class="btn ghost small" :disabled="classifying" @click="classifyBook">{{ classifying ? 'AI 生成中…' : '✨ AI 生成分类与标签' }}</button>
+        </div>
+        <div class="full"><label>馆藏位置（楼层-区域-书架）</label><input v-model.trim="bookForm.location" maxlength="100" placeholder="例如：2F-A区-03架"></div>
+        <div class="full"><label>标签（逗号分隔）</label><input v-model.trim="bookForm.tags" maxlength="500" placeholder="例如：Python, 初学者, 数据分析"></div>
         <div><label>还书期限（天）</label><input v-model.number="bookForm.days" type="number" min="1" max="365"></div>
         <div><label>价格</label><input v-model.number="bookForm.price" type="number" min="0" step="0.01"></div>
         <div v-if="!bookForm.id"><label>库存（自动建副本）</label><input v-model.number="bookForm.stock" type="number" min="0" max="999"></div>
@@ -366,6 +388,35 @@
         <template v-if="userDetail.role==='学生'"><span>年级</span><b>{{ userDetail.grade }}</b><span>学院</span><b>{{ userDetail.college }}</b></template>
         <template v-if="userDetail.role==='教师'"><span>学院</span><b>{{ userDetail.college }}</b><span>职称</span><b>{{ userDetail.title }}</b></template>
       </div>
+    </div>
+  </div>
+
+  <!-- 悬浮 AI 助手 -->
+  <div class="chat-widget" v-if="user">
+    <button class="chat-toggle" @click="showChat = !showChat" title="打开/收起图书馆 AI 助手">🤖 <span>AI 助手</span></button>
+    <div class="chat-panel" v-if="showChat">
+      <div class="chat-head">
+        <div><b>图书馆 AI 助手</b><small :class="aiAvailable ? 'chat-online' : 'chat-offline'">{{ aiAvailable ? 'AI 已连接' : '规则/关键词降级' }}</small></div>
+        <button class="chat-close" @click="showChat = false">×</button>
+      </div>
+      <div class="chat-messages" ref="chatMessages">
+        <div v-if="!chatMessages.length" class="chat-empty">
+          <b>你好！</b><br>可以问我开放时间、借阅规则、借阅证办理、赔偿、座位预约、咖啡吧和图书位置。我只依据图书馆规则和真实图书信息回答。
+        </div>
+        <div v-for="(m, i) in chatMessages" :key="i" :class="['chat-msg', m.role]">
+          <div class="chat-bubble">{{ m.content }}</div>
+          <div class="chat-sources" v-if="m.sources && m.sources.length">
+            <span class="source-label">来源</span>
+            <span v-for="(s, si) in m.sources" :key="si" class="source-chip">{{ s.type === 'book' ? '📚' : '📖' }} {{ s.title }}</span>
+          </div>
+        </div>
+        <div v-if="chatLoading" class="chat-loading">AI 正在查阅规则和图书信息…</div>
+      </div>
+      <div class="chat-input">
+        <input v-model.trim="chatInput" placeholder="例如：这本书在几楼？借阅证怎么办理？" maxlength="500" @keyup.enter="sendChat">
+        <button class="btn primary small" :disabled="chatLoading || !chatInput" @click="sendChat">发送</button>
+      </div>
+      <div class="chat-foot">仅依据规则文档与图书信息表回答；查不到时会提示前往一楼人工服务台。</div>
     </div>
   </div>
 
