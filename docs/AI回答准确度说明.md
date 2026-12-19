@@ -102,7 +102,26 @@ java -jar target/SpringbootLibrary2026.jar
 
 本次已使用本地 OpenAI 兼容 mock 服务验证请求格式、JSON 解析、ID/类型/来源校验和 `aiUsed=true` 路径；真实模型需由使用者提供 Key 后按上述步骤接入。
 
-### 3. 建议的评估集（后续可扩展）
+### 3. 悬浮助手界面验证截图
+
+当前未配置真实 `AI_API_KEY`，以下截图均为实际页面在“规则/关键词降级”模式下的测试结果：
+
+| 场景 | 测试问题 | 实际返回 |
+|---|---|---|
+| 图书位置 | `《Springboot开发》在几楼？` | 馆藏位置 `2F-A区-01架`，当前可借 1 本，来源为图书 |
+| 借阅规则 | `借阅证怎么办理` | 命中规则章节“三、借阅证办理”，包含地点、材料、费用、补办、注销等 |
+
+![AI 助手：图书位置问答](screenshots/ai-assistant-book-location.png)
+
+![AI 助手：借阅证办理规则问答](screenshots/ai-assistant-library-card.png)
+
+另外用本地 OpenAI 兼容 mock 验证了“AI 已连接”的界面状态（回答中的 `mock` 字样表明是联调态，不是真实模型输出）：
+
+![AI 助手：mock 已连接状态下的图书位置问答](screenshots/ai-assistant-book-location-ai.png)
+
+![AI 助手：mock 已连接状态下的借阅证规则问答](screenshots/ai-assistant-library-card-ai.png)
+
+### 4. 建议的评估集（后续可扩展）
 
 每次修改提示词、模型或规则文档后，建议回归以下样本并人工打分：
 
